@@ -1286,19 +1286,20 @@ int calc_nenmax(int ne, int *ien_offset)
 }
 void set_boundary_condition(IGA *iga, int max_time)
 {
-	double NearZero = 1e-6;
+	double NearZero = 1e-4;
 	vector<int>    pos_D, pos_N;
 	vector<double> val_D, val_N;
 
     for(int i=0; i<iga->nn; i++){
-        double x = iga->Xcp[i+0*iga->nn];
+        // double x = iga->Xcp[i+0*iga->nn];
+        // double y = iga->Xcp[i+1*iga->nn];
         double z = iga->Xcp[i+2*iga->nn];
 
         //============= Dirichlet boundary condition =============
-        if(fabs(x) < NearZero){
+        if( fabs(z-1.0) < NearZero ){
             pos_D.push_back(i          ); val_D.push_back(0);
-            // pos_D.push_back(i+  iga->nn); val_D.push_back(0);
-            // pos_D.push_back(i+2*iga->nn); val_D.push_back(0);
+            pos_D.push_back(i+  iga->nn); val_D.push_back(0);
+            pos_D.push_back(i+2*iga->nn); val_D.push_back(0);
         }
     }
 
@@ -1338,7 +1339,7 @@ void set_growth_condition(IGA *iga,int max_time)
     for(int i=0;i<3*iga->nn; i++){
         iga->Fg[i] = 1.0;
     }
-    *iga->Fg_axial = 1.0;
+    *iga->Fg_axial  = 1.0;
     *iga->Fg_circle = 1.0;
 }
 void IGA_init (Domain *cdo, IGA *iga)
@@ -1361,26 +1362,35 @@ void IGA_init (Domain *cdo, IGA *iga)
      iga->updateFg = 1;
      iga->flag_steady_check = 1;
      iga->flag_steady = 1;
-     iga->logitudinal_goal[0] = 0.9;
-     iga->circuler_goal[0] = 1.0;
-     iga->logitudinal_goal[1] = 0.8;
-     iga->circuler_goal[1] = 1.0;
-     iga->logitudinal_goal[2] = 0.7;
-     iga->circuler_goal[2] = 1.0;
-     iga->logitudinal_goal[3] = 0.6;
-     iga->circuler_goal[3] = 1.0;
-     iga->logitudinal_goal[4] = 0.5;
-     iga->circuler_goal[4] = 1.0;
-     iga->logitudinal_goal[5] = 0.5;
-     iga->circuler_goal[5] = 0.9;
-     iga->logitudinal_goal[6] = 0.5;
-     iga->circuler_goal[6] = 0.8;
-     iga->logitudinal_goal[7] = 0.5;
-     iga->circuler_goal[7] = 0.7;
-     iga->logitudinal_goal[8] = 0.5;
-     iga->circuler_goal[8] = 0.6;
-     iga->logitudinal_goal[9] = 0.5;
-     iga->circuler_goal[9] = 0.5;
+
+     //========set longitudinal goal ==============
+     iga->logitudinal_goal[0]  = 1.1;
+     iga->logitudinal_goal[1]  = 1.2;
+     iga->logitudinal_goal[2]  = 1.3;
+     iga->logitudinal_goal[3]  = 1.4;
+     iga->logitudinal_goal[4]  = 1.5;
+     iga->logitudinal_goal[5]  = 1.6;
+     iga->logitudinal_goal[6]  = 1.7;
+     iga->logitudinal_goal[7]  = 1.8;
+     iga->logitudinal_goal[8]  = 1.9;
+     iga->logitudinal_goal[9]  = 2.0;
+     iga->logitudinal_goal[10] = 2.5;
+     iga->logitudinal_goal[11] = 3.0;
+
+     //========set circuler goal ==============
+     iga->circuler_goal[0]     = 1.0;
+     iga->circuler_goal[1]     = 1.0;
+     iga->circuler_goal[2]     = 1.0;
+     iga->circuler_goal[3]     = 1.0;
+     iga->circuler_goal[4]     = 1.0;
+     iga->circuler_goal[5]     = 1.0;
+     iga->circuler_goal[6]     = 1.0;
+     iga->circuler_goal[7]     = 1.0;
+     iga->circuler_goal[8]     = 1.0;
+     iga->circuler_goal[9]     = 1.0;
+     iga->circuler_goal[10]    = 1.0;
+     iga->circuler_goal[11]    = 1.0;
+
 
     *iga->steady_diff = -1;
 

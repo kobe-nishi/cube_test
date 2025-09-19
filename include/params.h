@@ -30,20 +30,20 @@
 
 /*----- newParames -----*/
 // #define PART_CIRCLE_GROWTH
-// #define PART_AXIAL_GROWTH
+#define PART_AXIAL_GROWTH
 
 // #define CIRCULE_GROWTH
-// #define AXIAL_GROWTH
+#define AXIAL_GROWTH
 
 #define GROWTH_RATE 1
-#define NUM_GOAL 10
+#define NUM_GOAL 13
 
 // #define PART_START 0.2
 // #define PART_RANGE 0.6
-// #define PART_START_AXIAL 0.0
-// #define PART_RANGE_AXIAL 1.0
+#define PART_START_AXIAL 0.2
+#define PART_RANGE_AXIAL 0.6
 
-#define TEST_GROWTH
-#define TEST_GROWTH_SIEDE
-#define PART_TEST_GROWTH
-#define PART_TEST_GROWTH_SIDE
+// #define TEST_GROWTH
+// #define TEST_GROWTH_SIEDE
+// #define PART_TEST_GROWTH
+// #define PART_TEST_GROWTH_SIDE

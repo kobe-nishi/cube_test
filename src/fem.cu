@@ -211,15 +211,6 @@ __host__ __device__ void volumeGrowth
             }
     #endif
 
-    #if defined(TEST_GROWTH)
-            double axial[3]{0};
-            axial[0] = 0.0;
-            axial[1] = 0.0;
-            axial[2] = 1.0;
-            for(int i=0; i<9; i++){
-                Fg[i] += (Fg_ev[0]-1.0)*axial[i/3]*axial[i%3];
-            }
-    #endif
     #if defined(TEST_GROWTH_SIEDE)
             double side[3]{0};
             side[0] = 0.0;
@@ -307,13 +298,12 @@ __host__ __device__ void calStress(
 	inverse_3x3(rcg_ine_inv, rcg_ine);
 
 	double E      = YOUNGS_MODULUS;	
-    E=E/detFg;
+    // E=E/detFg;
 	double nu     = POISSONS_RATIO;   // Poisson ratio
 	double lambda = E*nu/(1+nu)/(1-2*nu); // Lame's constant 1
 	double mu     = 0.5*E/(1+nu); // Lame's constant 2
 	double k_ela  = lambda*log(detFe)-mu;
 
-    
 	// 2PK stress & 4th Tangent Stiffness tensor
 	double delta[9]{0}; delta[0]=1.0; delta[4]=1.0; delta[8]=1.0;
 	#pragma unroll
@@ -822,11 +812,9 @@ __global__ void updateGrowth_longitudinalContraction_circularContractionGPU
     int id = blockDim.x*blockIdx.x + threadIdx.x;
     if (id >= nn) return;
 
-
+    double z_soooth;
     double r = sqrt(Xcp[id+0*nn]*Xcp[id+0*nn] + Xcp[id+1*nn]*Xcp[id+1*nn]);
     double z = Xcp[id+2*nn];
-
-    double z_soooth;
 
     #ifdef PART_CIRCLE_GROWTH
         for(int i=0; i<NUM_GOAL; i++){
@@ -845,12 +833,12 @@ __global__ void updateGrowth_longitudinalContraction_circularContractionGPU
             if(logitudinal_check[i] == 1) *axial_goal = logitudinal_goal[i];
         }
 
-        // z_soooth = (-0.5)*(cos(2*M_PI/PART_RANGE_AXIAL*(z-PART_START_AXIAL)) - 1.0);
+        z_soooth = (-0.5)*(cos(2*M_PI/PART_RANGE_AXIAL*(z-PART_START_AXIAL)) - 1.0);
 
-        // if( z>=PART_START_AXIAL && z<=PART_START_AXIAL + PART_RANGE_AXIAL && *Fg_axial > *axial_goal + 1e-8){
-        if( *Fg_axial > *axial_goal + 1e-8){
+        if( z>=PART_START_AXIAL && z<=PART_START_AXIAL + PART_RANGE_AXIAL && *Fg_axial > *axial_goal + 1e-8){
+        // if( *Fg_axial > *axial_goal + 1e-8){
             // Fg[3*id+0] -= dt*GROWTH_RATE*z_soooth*r_sooth;
-            Fg[3*id+0] -= dt*GROWTH_RATE;
+            Fg[3*id+0] -= dt*GROWTH_RATE*z_soooth;
         }
     #endif
 
@@ -871,8 +859,7 @@ void updateGrowth_longitudinalContraction_circularContraction(IGA *iga,double dt
            *iga->Fg_circle  -= dt*GROWTH_RATE*(-0.5)*(cos(M_PI)-1.0);
         }
         if(*iga->Fg_axial > *iga->axial_goal){
-        //    *iga->Fg_axial   -= dt*GROWTH_RATE*(-0.5)*(cos(M_PI)-1.0);
-           *iga->Fg_axial   -= dt*GROWTH_RATE;
+           *iga->Fg_axial   -= dt*GROWTH_RATE*(-0.5)*(cos(M_PI)-1.0);
         }
         cudaDeviceSynchronize();
 }
@@ -898,7 +885,36 @@ __global__ void updateGrowth_testGPU
     if (id >= nn) return;
 
 
+    double z_soooth;
+    double r = sqrt(Xcp[id+0*nn]*Xcp[id+0*nn] + Xcp[id+1*nn]*Xcp[id+1*nn]);
     double z = Xcp[id+2*nn];
+
+    #ifdef PART_CIRCLE_GROWTH
+        for(int i=0; i<NUM_GOAL; i++){
+            if(circuler_check[i] == 1) *circle_goal = circuler_goal[i];
+        }
+
+        z_soooth = (-0.5)*(cos(2*M_PI/PART_RANGE*(z-PART_START)) - 1.0);
+
+        if( z>=PART_START && z<=PART_START + PART_RANGE && *Fg_circle > *circle_goal + 1e-8){
+            Fg[3*id+1] -= dt*GROWTH_RATE*z_soooth;
+        }
+     #endif
+
+     #ifdef PART_AXIAL_GROWTH
+        for(int i=0; i<NUM_GOAL; i++){
+            if(logitudinal_check[i] == 1) *axial_goal = logitudinal_goal[i];
+        }
+
+        z_soooth = (-0.5)*(cos(2*M_PI/PART_RANGE_AXIAL*(z-PART_START_AXIAL)) - 1.0);
+
+        if( z>=PART_START_AXIAL && z<=PART_START_AXIAL + PART_RANGE_AXIAL && *Fg_axial < *axial_goal - 1e-8){
+        // if( *Fg_axial > *axial_goal + 1e-8){
+            // Fg[3*id+0] -= dt*GROWTH_RATE*z_soooth*r_sooth;
+            Fg[3*id+0] += dt*GROWTH_RATE*z_soooth;
+        }
+    #endif
+
 
     #ifdef PART_TEST_GROWTH_SIDE
         for(int i=0; i<NUM_GOAL; i++){
@@ -936,8 +952,8 @@ void updateGrowth_test(IGA *iga,double dt)
         if(*iga->Fg_circle > *iga->circle_goal){
            *iga->Fg_circle  -= dt*GROWTH_RATE;
         }
-        if(*iga->Fg_axial > *iga->axial_goal){
-           *iga->Fg_axial   -= dt*GROWTH_RATE;
+        if(*iga->Fg_axial < *iga->axial_goal){
+           *iga->Fg_axial   += dt*GROWTH_RATE*(-0.5)*(cos(M_PI)-1.0);
         }
         cudaDeviceSynchronize();
 }
@@ -1212,38 +1228,44 @@ void structualAnalysis(IGA *iga, double& time,double& old_time ,double& dt)
         printf("Fg_circle:%e, circle_goal:%e\n", *iga->Fg_circle, *iga->circle_goal);
         printf("time updated 0\n");
 
-        // if((*iga->Fg_circle <= *iga->circuler_goal +1e-8 && *iga->Fg_axial <= *iga->axial_goal +1e-8)){
-        if(iga->fg_constracted == 1 && *iga->Fg_axial <= *iga->axial_goal + 1e-8){
+        if(iga->fg_constracted == 1 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
             handleGrowthPhase(iga, time, old_time, dt, 1, "path the first growth goal"); 
         }
-       else if(iga->fg_constracted == 2 && *iga->Fg_axial <= *iga->axial_goal + 1e-8 ){
+       else if(iga->fg_constracted == 2 && *iga->Fg_axial >= *iga->axial_goal - 1e-8 ){
             handleGrowthPhase(iga, time, old_time, dt, 2, "path the second growth goal"); 
         }
-       else if(iga->fg_constracted == 3 && *iga->Fg_axial <= *iga->axial_goal + 1e-8){
+       else if(iga->fg_constracted == 3 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
             handleGrowthPhase(iga, time, old_time, dt, 3, "path the third growth goal"); 
         }
-       else if(iga->fg_constracted == 4 && *iga->Fg_axial <= *iga->axial_goal + 1e-8 ){
+       else if(iga->fg_constracted == 4 && *iga->Fg_axial >= *iga->axial_goal - 1e-8 ){
             handleGrowthPhase(iga, time, old_time, dt, 4, "path the fourth growth goal"); 
         }
-       else if(iga->fg_constracted == 5 && *iga->Fg_axial <= *iga->axial_goal + 1e-8){
+       else if(iga->fg_constracted == 5 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
             handleGrowthPhase(iga, time, old_time, dt, 5, "path the fifth growth goal"); 
         }
-       else if(iga->fg_constracted == 6 && *iga->Fg_circle <= *iga->circle_goal + 1e-8 ){
+       else if(iga->fg_constracted == 6 && *iga->Fg_axial >= *iga->axial_goal - 1e-8 ){
             handleGrowthPhase(iga, time, old_time, dt, 6, "path the sixth growth goal"); 
         }
-       else if(iga->fg_constracted == 7 && *iga->Fg_circle <= *iga->circle_goal + 1e-8){
+       else if(iga->fg_constracted == 7 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
             handleGrowthPhase(iga, time, old_time, dt, 7, "path the seventh growth goal"); 
         }
-       else if(iga->fg_constracted == 8 && *iga->Fg_circle <= *iga->circle_goal + 1e-8 ){
+       else if(iga->fg_constracted == 8 && *iga->Fg_axial >= *iga->axial_goal - 1e-8 ){
             handleGrowthPhase(iga, time, old_time, dt, 8, "path the eigth growth goal"); 
         }
-       else if(iga->fg_constracted == 9 && *iga->Fg_circle <= *iga->circle_goal + 1e-8){
+       else if(iga->fg_constracted == 9 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
             handleGrowthPhase(iga, time, old_time, dt, 9, "path the nineth growth goal"); 
         }
-       else if(iga->fg_constracted == 10 && *iga->Fg_circle <= *iga->circle_goal + 1e-8 ){
+       else if(iga->fg_constracted == 10 && *iga->Fg_axial >= *iga->axial_goal - 1e-8 ){
             handleGrowthPhase(iga, time, old_time, dt, 10, "path the tenth growth goal"); 
+        }
+       else if(iga->fg_constracted == 11 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
+            handleGrowthPhase(iga, time, old_time, dt, 11, "path the nineth growth goal"); 
+        }
+       else if(iga->fg_constracted == 12 && *iga->Fg_axial >= *iga->axial_goal - 1e-8){
+            handleGrowthPhase(iga, time, old_time, dt, 12, "path the nineth growth goal"); 
             iga->stepEnd = 0;
-        } else {
+        }
+        else {
                 old_time = time;
                 time +=dt;
                 printf("time update 2\n");
